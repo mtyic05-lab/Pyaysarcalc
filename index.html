@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f4c75">
+<title>ပြေစာ Calculator Pro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:20px 14px;min-height:100vh;color:white;background:linear-gradient(135deg,#0f4c75,#36a3ad)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 20% 20%,rgba(255,255,255,.13) 2px,transparent 3px),radial-gradient(circle at 70% 40%,rgba(255,255,255,.12) 2px,transparent 3px),radial-gradient(circle at 40% 80%,rgba(255,255,255,.1) 2px,transparent 3px);background-size:300px 300px;animation:move 10s linear infinite}
+@keyframes move{0%{transform:translateY(0)}50%{transform:translateY(-20px)}100%{transform:translateY(0)}}
+.card{position:relative;z-index:1;width:100%;max-width:900px;background:rgba(255,255,255,.13);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-radius:24px;padding:24px;border:1px solid rgba(255,255,255,.25)}
+h1{text-align:center;font-size:25px;margin:10px 0 28px}h3{margin-top:25px}
+label{display:block;margin-top:15px;font-weight:bold;font-size:16px}
+input,select{width:100%;padding:15px;border:1px solid rgba(255,255,255,.15);border-radius:14px;margin-top:8px;background:rgba(255,255,255,.2);color:white;font-size:17px;outline:none}
+input::placeholder{color:rgba(255,255,255,.65)}select option{background:#17617e;color:white}
+button{width:100%;padding:15px 10px;margin-top:10px;border:none;border-radius:16px;cursor:pointer;font-weight:700;font-size:16px;transition:.2s}
+button:active{transform:scale(.97)}.btn-blue{background:rgba(0,122,255,.8);color:white}.btn-green{background:rgba(34,153,84,.9);color:white}.btn-red{background:rgba(220,53,69,.9);color:white}.btn-gray{background:rgba(100,110,125,.9);color:white}.btn-purple{background:rgba(140,80,220,.85);color:white}
+.row{display:flex;gap:10px}.row button{flex:1}
+.result{margin-top:15px;padding:18px;border-radius:18px;background:rgba(0,0,0,.2);white-space:pre-wrap;line-height:2;font-size:16px;overflow-wrap:anywhere}
+#batchList{padding:0}#batchList li{list-style:none;margin:8px 0;padding:12px;border-radius:13px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:space-between;gap:8px}
+#batchList button{width:auto;margin:0;padding:8px 15px}
+.footer{margin-top:22px;text-align:center;font-size:12px;opacity:.9;border-top:1px dashed rgba(255,255,255,.3);padding-top:14px;line-height:1.8}
+.save-status{text-align:center;font-size:12px;margin-top:8px;opacity:.85}
+@media(max-width:480px){.card{padding:16px}h1{font-size:21px}.row{gap:7px}.row button{font-size:14px;padding:13px 5px}.result{font-size:15px}}
+</style>
+</head>
+<body><div class="card">
+<h1>🧾 ပြေစာ Calculator Pro</h1>
+<label>ဧက</label><input id="acre" type="number" step="any" min="0" placeholder="ဧက ထည့်ပါ">
+<label>Option</label><select id="rate"></select>
+<button class="btn-purple" onclick="customAdd()">＋ Custom Add</button>
+<button class="btn-blue" onclick="calc()">တစ်ခုချင်းတွက်ချက်မည်</button>
+<div class="row"><button class="btn-green" onclick="addBatch()">Batch ထည့်မည်</button><button class="btn-gray" onclick="runBatch()">Batch တွက်မည်</button></div>
+<div class="row"><button class="btn-green" onclick="startRec()">▶ Record</button><button class="btn-red" onclick="stopRec()">⏹ Stop</button></div>
+<div class="row"><button class="btn-blue" onclick="download()">⬇ Excel Download</button><button class="btn-red" onclick="clearAll()">✖ Clear</button></div>
+<h3>📋 Batch စာရင်း</h3><ul id="batchList"></ul>
+<div id="out" class="result">တွက်ချက်မှုရလဒ် ဒီနေရာတွင် ပြသပါမည်။</div>
+<div class="save-status" id="saveStatus">💾 Option များကို LocalStorage တွင် သိမ်းဆည်းထားသည်။</div>
+<div class="footer"><strong>Developer:</strong> မိုးတိမ်ယံသိန်း (မြေတိုင်း-၄)<br>ဒလမြို့နယ်မြေစာရင်းဦးစီးဌာန</div>
+</div>
+<script>
+const acre=document.getElementById("acre"),rate=document.getElementById("rate"),out=document.getElementById("out"),batchList=document.getElementById("batchList"),saveStatus=document.getElementById("saveStatus");
+const STORAGE_KEY="pyay_sar_calculator_options_v2";
+const defaultOptions=[{id:"r1",name:"R1",value:4.25},{id:"r2",name:"R2",value:2.50},{id:"r3",name:"R3",value:1.50},{id:"g",name:"G",value:5.00}];
+let options=[],nextId=1,batch=[],records=[],recordMode=false;
+function loadOptions(){try{let saved=localStorage.getItem(STORAGE_KEY);if(saved){let parsed=JSON.parse(saved);if(Array.isArray(parsed)&&parsed.length>0&&parsed.every(o=>o&&typeof o.id==="string"&&typeof o.name==="string"&&o.name.trim()!==""&&Number.isFinite(Number(o.value))&&Number(o.value)>0))options=parsed;else options=defaultOptions.map(o=>({...o}));}else options=defaultOptions.map(o=>({...o}));}catch(e){options=defaultOptions.map(o=>({...o}));saveStatus.textContent="⚠ သိမ်းဆည်းထားသော Option များကို ဖတ်မရပါ။";}}
+function saveOptions(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(options));saveStatus.textContent="💾 Option များ သိမ်းဆည်းပြီးပါပြီ။";return true;}catch(e){saveStatus.textContent="⚠ သိမ်းဆည်းမှု မအောင်မြင်ပါ။";alert("LocalStorage တွင် သိမ်းဆည်း၍မရပါ။");return false;}}
+function fmt(n){return Number(n).toLocaleString("en-US",{maximumFractionDigits:2});}
+function updateOptions(selectedId=null){let previous=selectedId||rate.value;rate.innerHTML="";options.forEach(item=>{let op=document.createElement("option");op.value=item.id;op.textContent=item.name+" - "+fmt(item.value);rate.appendChild(op);});if(options.some(o=>o.id===previous))rate.value=previous;}
+function getSelectedOption(){return options.find(o=>o.id===rate.value);}
+function createId(){let id;do{id="custom_"+nextId++;}while(options.some(o=>o.id===id));return id;}
+function customAdd(){let name=prompt("Option အမည်ထည့်ပါ။\nအသစ်ထည့်ရန် အမည်အသစ်ရေးပါ။\nပြင်ရန် ရှိပြီးသားအမည်ကို ရေးပါ။");if(name===null)return;name=name.trim();if(!name){alert("Option အမည်ထည့်ပါ");return;}let existing=options.find(o=>o.name.toLowerCase()===name.toLowerCase());if(existing){if(!confirm("ဒီ Option ရှိပြီးသားဖြစ်ပါတယ်။\n\nအမည် - "+existing.name+"\nနှုန်း - "+fmt(existing.value)+"\n\nပြင်ဆင်လိုပါသလား?"))return;let newName=prompt("Option အမည်အသစ်ထည့်ပါ။",existing.name);if(newName===null)return;newName=newName.trim();if(!newName){alert("အမည်အလွတ်မဖြစ်ရပါ");return;}if(options.some(o=>o.id!==existing.id&&o.name.toLowerCase()===newName.toLowerCase())){alert("ဒီအမည်ကို အခြား Option မှာ အသုံးပြုထားပြီးပါပြီ");return;}let newRate=prompt("နှုန်းအသစ်ထည့်ပါ။",String(existing.value));if(newRate===null)return;let value=Number(newRate);if(newRate.trim()===""||!Number.isFinite(value)||value<=0){alert("နှုန်းထား မှန်ကန်စွာထည့်ပါ");return;}existing.name=newName;existing.value=value;saveOptions();updateOptions(existing.id);alert("Option ပြင်ဆင်ပြီးပါပြီ။\n\n"+existing.name+" - "+fmt(existing.value));return;}let valueText=prompt("နှုန်းထားအသစ်ထည့်ပါ။\nဥပမာ - 3.75");if(valueText===null)return;let value=Number(valueText);if(valueText.trim()===""||!Number.isFinite(value)||value<=0){alert("နှုန်းထား မှန်ကန်စွာထည့်ပါ");return;}let item={id:createId(),name,value};options.push(item);saveOptions();updateOptions(item.id);alert("Option အသစ်ထည့်ပြီးပါပြီ။\n\n"+item.name+" - "+fmt(item.value));}
+function calcMoney(v,r){let base=v*r,khine=Math.floor(Math.floor(base)*.10),total=Math.floor(base)+khine;return{base,khine,total};}
+function finalMoney(total){let kyat=Math.floor(total/100),last=total%100,pyi=last<=12?0:last<=37?25:last<=63?50:last<=88?75:0;if(last>88)kyat++;return{kyat,pyi};}
+function finalDisplay(total){let f=finalMoney(total);return f.kyat+" ကျပ် "+f.pyi+" ပြား";}
+function calc(){let v=Number(acre.value),s=getSelectedOption();if(acre.value===""||!Number.isFinite(v)||v<=0){alert("ဧက မှန်ကန်စွာထည့်ပါ");return;}if(!s){alert("Option ရွေးချယ်ပါ");return;}let c=calcMoney(v,s.value),base=Math.floor(c.base);out.innerText="【နှုန်းတွက်ချက်ခြင်း】\n\n"+fmt(v)+" × "+fmt(s.value)+" = "+fmt(c.base)+"\n\nနှုန်းပေါင်း = "+fmt(base)+"\n\n【ခိုင်ကြေး 10%】\n"+fmt(base)+" × 10% = "+fmt(c.khine)+"\n\n【သင့်ငွေပေါင်းချုပ်】\n"+fmt(base)+" + "+fmt(c.khine)+" = "+fmt(c.total)+"\n\n【Final】\n"+finalDisplay(c.total);if(recordMode)records.push({type:"Single",name:s.name,v,r:s.value,base,khine:c.khine,total:c.total,final:finalDisplay(c.total)});}
+function addBatch(){let v=Number(acre.value),s=getSelectedOption();if(acre.value===""||!Number.isFinite(v)||v<=0){alert("ဧက မှန်ကန်စွာထည့်ပါ");return;}if(!s){alert("Option ရွေးချယ်ပါ");return;}batch.push({v,r:s.value,name:s.name});render();acre.value="";}
+function render(){batchList.innerHTML="";batch.forEach((b,i)=>{let li=document.createElement("li"),span=document.createElement("span"),btn=document.createElement("button");span.textContent="Batch "+(i+1)+" : "+fmt(b.v)+" ဧက × "+b.name+" ("+fmt(b.r)+")";btn.textContent="X";btn.className="btn-red";btn.onclick=()=>del(i);li.append(span,btn);batchList.appendChild(li);});}
+function del(i){batch.splice(i,1);render();}
+function runBatch(){if(!batch.length){alert("Batch မရှိသေးပါ");return;}let baseSum=0,detail="【Batch တစ်ခုချင်းမြှောက်ခြင်း】\n\n",batchRecords=[];batch.forEach((b,i)=>{let amount=b.v*b.r,rowAmount=Math.floor(amount);baseSum+=rowAmount;detail+="Batch "+(i+1)+"\n"+fmt(b.v)+" × "+fmt(b.r)+" = "+fmt(amount)+"\n\n";batchRecords.push({type:"Batch",name:b.name,v:b.v,r:b.r,base:rowAmount,khine:0,total:rowAmount});});detail+="------------------------\nပေါင်း = "+fmt(baseSum)+"\n\n";let khine=Math.floor(baseSum*.10);detail+="【ခိုင်ကြေး 10%】\n"+fmt(baseSum)+" × 10% = "+fmt(khine)+"\n\n";let total=baseSum+khine,final=finalDisplay(total);detail+="【သင့်ငွေပေါင်းချုပ်】\n"+fmt(baseSum)+" + "+fmt(khine)+" = "+fmt(total)+"\n\n【Final】\n"+final;out.innerText=detail;if(recordMode){records.push(...batchRecords);records.push({type:"Batch Summary",name:"စုစုပေါင်း",v:"",r:"",base:baseSum,khine,total,final});}batch=[];render();}
+function startRec(){recordMode=true;records=[];out.innerText="Recording စတင်ပါပြီ။";}
+function stopRec(){recordMode=false;out.innerText="Recording ပြီးပါပြီ။\nRecord အရေအတွက် = "+records.length;}
+function clearAll(){acre.value="";batch=[];render();out.innerText="တွက်ချက်မှုရလဒ် ဒီနေရာတွင် ပြသပါမည်။";acre.focus();}
+function csvEscape(v){let s=String(v??"");return '"'+s.replace(/"/g,'""')+'"';}
+function sendFile(blob,name,mime){let reader=new FileReader();reader.onload=()=>{let b64=reader.result.split(",")[1];if(window.AndroidBridge&&AndroidBridge.saveFile){AndroidBridge.saveFile(b64,name,mime);}else{let a=document.createElement("a");a.href=reader.result;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}};reader.readAsDataURL(blob);}
+function download(){if(!records.length){alert("Record မရှိပါ");return;}let data=[["No","Type","Option","ဧက","Rate","နှုန်းပေါင်း","ခိုင်ကြေး","သင့်ငွေပေါင်းချုပ်","Final (ပြား)"]];records.forEach((r,i)=>{let f=finalMoney(r.total);data.push([i+1,r.type,r.name,r.v,r.r,r.base,r.khine,r.total,f.kyat*100+f.pyi]);});if(typeof XLSX!=="undefined"){let ws=XLSX.utils.aoa_to_sheet(data),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Record");let wbout=XLSX.write(wb,{bookType:"xlsx",type:"array"});sendFile(new Blob([wbout],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),"pyay_sar_final.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}else{let csv="\uFEFF"+data.map(row=>row.map(csvEscape).join(",")).join("\r\n");sendFile(new Blob([csv],{type:"text/csv;charset=utf-8"}),"pyay_sar_final.csv","text/csv");alert("Offline Excel-compatible CSV ဖိုင်ကို Downloads ထဲသိမ်းပေးပါမယ်။ Excel ဖြင့်ဖွင့်နိုင်ပါတယ်။");}}
+loadOptions();updateOptions();
+</script></body></html>
