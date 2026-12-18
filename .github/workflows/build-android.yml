@@ -1,0 +1,67 @@
+
+name: Build PyaySar Calculator APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Create Android Project Structure
+        run: |
+          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/java/com/moetainyan/pyaysarcalculator
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/values
+
+          cp AndroidManifest.xml app/src/main/
+          cp MainActivity.java app/src/main/java/com/moetainyan/pyaysarcalculator/
+          cp index.html app/src/main/assets/
+          cp ic_receipt.xml app/src/main/res/drawable/
+          cp colors.xml app/src/main/res/values/
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.moetainyan.pyaysarcalculator'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.moetainyan.pyaysarcalculator'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PyaySarCalculatorPro-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
